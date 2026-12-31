@@ -1,0 +1,1914 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+/* Anek Devanagari by Ek Type (OFL): one family drawn for both scripts, so Marathi never looks like a fallback. */
+@font-face {
+  font-family: "Anek";
+  src: url("/fonts/anek-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  /* Its own metrics leave far more room below than above, so words sat too high in every button. */
+  ascent-override: 100%;
+  descent-override: 36%;
+  unicode-range: U+0020-007E, U+00A0-00B6, U+00B8-00FF, U+2010-2026, U+2190-2193, U+2212;
+}
+
+@font-face {
+  font-family: "Anek";
+  src: url("/fonts/anek-devanagari.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  ascent-override: 100%;
+  descent-override: 36%;
+  unicode-range: U+0900-097F, U+200C-200D, U+20B9, U+25CC;
+}
+
+/* The tall letters of the citizens' front page, for the name of a page and for large numbers. Never for labels or text. */
+@font-face { font-family: "Tall"; src: url("/fonts/league-gothic.woff2") format("woff2"); font-display: swap; unicode-range: U+0020-007E, U+00A0, U+2013-2026; }
+@font-face { font-family: "Tall"; src: url("/fonts/teko.woff2") format("woff2"); font-display: swap; unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
+
+/*
+ * The inside of the office, in the three colours of the citizens' front page: paper, ink and the gold of the sun.
+ * Gold is the warm accent and says one thing everywhere: your turn. The next complaint is the one large piece of it.
+ * "plate" is the ink below the menu and the decision, "slate" the ink of the words, "brand" the green of links and marks.
+ * Every other colour is the state of a complaint, the same as the cap of its stone, and always full, never washed out:
+ * gold waits or is soon late, black is going on, red is late or danger, green is fixed.
+ */
+@theme {
+  --font-sans: "Anek", "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif;
+  --font-tall: "Tall", "Anek", "Arial Narrow", sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.625rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+
+  /* The larger the thing, the rounder its corner. What is pressed is a pill. */
+  --radius: 0.5rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-pane: 1.5rem;
+
+  --color-plate: #111f19;
+  /* What the panes lie on. */
+  --color-ground: #e3efe7;
+  --shadow-pane: 0 1px 2px rgb(8 32 24 / 0.08), 0 0.75rem 1.75rem -1.25rem rgb(8 32 24 / 0.3);
+  /* Only for what floats above the page. */
+  --shadow-float: 0 0.75rem 2rem -0.5rem rgb(8 32 24 / 0.35);
+
+  --color-white: #ffffff;
+  --color-brand-50: #edf5f0;
+  --color-brand-100: #d3e8dc;
+  --color-brand-200: #b0d5c1;
+  --color-brand-300: #7fb79b;
+  --color-brand-400: #388c6c;
+  --color-brand-500: #1a7655;
+  --color-brand-600: #0f6247;
+  --color-brand-700: #0d563e;
+  --color-brand-800: #0b4a36;
+  --color-brand-900: #083a2a;
+  --color-brand-950: #05291d;
+
+  --color-slate-50: #f3f6f3;
+  --color-slate-100: #e8eee9;
+  --color-slate-200: #d9e1da;
+  --color-slate-300: #b2beb5;
+  --color-slate-400: #6b7a70;
+  --color-slate-500: #53635a;
+  --color-slate-600: #3a4840;
+  --color-slate-700: #303d36;
+  --color-slate-800: #1d2a24;
+  --color-slate-900: #111f19;
+  --color-slate-950: #111f19;
+
+  --color-amber-50: #fde9b0;
+  --color-amber-100: #fbdc85;
+  --color-amber-300: #f5cb66;
+  --color-amber-400: #f0b429;
+  --color-amber-500: #f0b429;
+  --color-amber-700: #6b4300;
+  --color-amber-800: #6b4300;
+  --color-amber-900: #5a3700;
+  --color-amber-950: #432800;
+
+  --color-rose-50: #fdd9d2;
+  --color-rose-100: #f5cfcc;
+  --color-rose-300: #eeaaa5;
+  --color-rose-600: #b3201e;
+  --color-rose-700: #b3201e;
+  --color-rose-800: #951a18;
+  --color-rose-900: #7a1514;
+  --color-rose-950: #5c0f0f;
+
+  --color-emerald-50: #d0ecc9;
+  --color-emerald-300: #5cdb95;
+  --color-emerald-600: #1b7f45;
+  --color-emerald-700: #1c5e28;
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+    accent-color: var(--color-brand-600);
+    /* Everything that can be pressed answers by itself. */
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(button, a, summary, label, select) {
+    touch-action: manipulation;
+  }
+  button {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  ::selection {
+    background: var(--color-brand-200);
+    color: var(--color-slate-900);
+  }
+  /* Whoever goes through the page with the Tab key never lands behind a bar. */
+  html {
+    scroll-padding: 5.5rem 0 1rem;
+    background: var(--color-ground);
+    interpolate-size: allow-keywords;
+  }
+  @media (width < 64rem) {
+    html {
+      scroll-padding: 5rem 0 7rem;
+    }
+  }
+  html:has(.act-do) {
+    scroll-padding-bottom: 10rem;
+  }
+
+  body {
+    color: var(--color-slate-900);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1 {
+    text-wrap: balance;
+  }
+
+  :lang(mr),
+  :lang(hi) {
+    line-height: 1.75;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-slate-500);
+  }
+
+  :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
+  }
+}
+
+@layer components {
+  /* Controls: 40px high, 44px on touch screens. */
+  .btn {
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 1.125rem;
+    border: 1px solid var(--color-slate-300);
+    border-radius: 1.5rem;
+    background: var(--color-white);
+    color: var(--color-slate-900);
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    transition: background-color 150ms ease, transform 140ms var(--ease-out);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled) {
+      background: var(--color-slate-100);
+    }
+  }
+  .btn:disabled {
+    opacity: 0.55;
+  }
+  .btn-primary {
+    border-color: var(--color-slate-900);
+    background: var(--color-slate-900);
+    color: var(--color-white);
+    gap: 1rem;
+    padding-right: 0.5rem;
+  }
+  /* "Enter" of the front page: a black pill, and the sun at its end. */
+  .btn-primary::after {
+    content: "";
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-left: auto;
+    border-radius: 99px;
+    background: radial-gradient(circle, var(--color-slate-900) 0 0.2rem, var(--color-amber-400) 0.24rem);
+  }
+  .btn-primary.min-h-12::after, .btn-primary.min-h-14::after { width: 2.25rem; height: 2.25rem; }
+  .btn-primary:disabled { opacity: 1; border-color: var(--color-slate-300); background: var(--color-slate-300); color: var(--color-slate-600); }
+  .btn-primary:disabled::after { opacity: 0.4; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) {
+      border-color: #22302a;
+      background: #22302a;
+    }
+  }
+  .btn-quiet {
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-slate-900);
+    padding-inline: 0.5rem;
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+  }
+
+  .field {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--color-slate-400);
+    border-radius: var(--radius-lg);
+    background: var(--color-white);
+    color: var(--color-slate-900);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+  select.field {
+    appearance: none;
+    padding-right: 2.5rem;
+    background: var(--color-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111f19' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 0.875rem center / 1.125rem no-repeat;
+    text-overflow: ellipsis;
+  }
+  .label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--color-slate-700);
+  }
+
+  /* One line of a log: which case, what happened, who and how it ended. */
+  .record {
+    display: grid;
+    gap: 0.25rem 1.5rem;
+    padding: 0.875rem 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+  @container (width >= 46rem) {
+    .record {
+      grid-template-columns: 9.5rem minmax(0, 1fr) 15rem;
+    }
+  }
+  .record-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+    white-space: nowrap;
+  }
+
+  /* A pane: one group of rows, one chart or one form. Its parts are divided by lines, never by another box. */
+  .panel,
+  .deep {
+    overflow: clip;
+    border-radius: var(--radius-pane);
+    background: var(--color-white);
+    box-shadow: var(--shadow-pane);
+  }
+  .deep {
+    background: var(--color-plate);
+    color: var(--color-white);
+  }
+  .board-part {
+    min-width: 0;
+    padding: 1.25rem 1.5rem 1.5rem;
+  }
+
+  /* The frame: one black menu at the side. On a phone a bar above and the places under the thumb. */
+  .shell {
+    --bar: 4rem;
+    --tabs: 0rem;
+    --pick: 0rem;
+  }
+  .shell:has(.tabs) {
+    --tabs: 3.5rem;
+  }
+  .shell:has(.picker) {
+    --pick: 3.5rem;
+  }
+  /* Which department the two highest offices look at. It stands above every page. */
+  .picker {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: var(--pick);
+    padding: 0 0.75rem 0.5rem;
+  }
+  .picker label { flex: 0 1 28rem; }
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: var(--bar);
+    padding-inline: 0.75rem;
+    background: var(--color-ground);
+  }
+  .tabs {
+    display: flex;
+    align-items: flex-start;
+    height: var(--tabs);
+    padding-inline: 0.75rem;
+  }
+  .side-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    border-radius: 1rem;
+    text-align: left;
+  }
+  .side-end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+  .side-search,
+  .side-office,
+  .side-places {
+    display: none;
+  }
+  @media (width >= 64rem) {
+    .shell {
+      --bar: 1.25rem;
+      --side: 6.5rem;
+      padding: var(--bar) 0 0 calc(var(--side) + 1.5rem);
+    }
+    .bar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 1rem;
+      width: var(--side);
+      height: auto;
+      padding: 1rem 0.625rem;
+      background: var(--color-slate-900);
+      color: var(--color-white);
+    }
+    .bar :focus-visible { outline-color: var(--color-amber-400) !important; }
+    .tabs { padding-inline: 0 1.25rem; }
+    .picker { padding-inline: 0 1.25rem; }
+    .side-brand { align-self: center; }
+    .side-search {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.625rem;
+      min-height: 2.75rem;
+      border-radius: 99px;
+      background: rgb(255 255 255 / 0.1);
+      font-size: 0.9375rem;
+    }
+    .side-places { display: grid; gap: 0.25rem; }
+    .side-place {
+      position: relative;
+      display: grid;
+      place-items: center;
+      gap: 0.25rem;
+      min-height: 3.75rem;
+      padding: 0.5rem 0.25rem;
+      border-radius: 1rem;
+      font-size: 0.8125rem;
+      line-height: 1rem;
+      font-weight: 600;
+    }
+    .side-place[aria-current] { background: var(--color-amber-400); color: var(--color-slate-900); }
+    .side-place b { position: absolute; top: 0.25rem; right: 0.875rem; }
+    .side-end { flex-direction: column; align-items: stretch; gap: 0.5rem; margin: auto 0 0; }
+    .side-end .live { justify-content: center; }
+    .side-office {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.25rem;
+      border-radius: 0.875rem;
+      background: rgb(255 255 255 / 0.1);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.15;
+      text-align: center;
+    }
+    .side-end .account { justify-content: center; padding: 0.25rem; background: transparent; box-shadow: none; }
+  }
+  @media (width >= 96rem) {
+    .shell { --side: 16.5rem; padding-left: calc(var(--side) + 2rem); }
+    .bar { gap: 1.25rem; padding: 1.25rem 1rem; }
+    .side-brand { align-self: stretch; }
+    .side-search { justify-content: flex-start; padding-inline: 1rem; }
+    .side-search kbd { margin-left: auto; border-color: rgb(255 255 255 / 0.3); background: transparent; color: inherit; }
+    .side-place {
+      display: flex;
+      gap: 0.875rem;
+      min-height: 2.75rem;
+      padding: 0.5rem 1rem;
+      border-radius: 99px;
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+    .side-place b { position: static; margin-left: auto; }
+    .side-pages { min-height: 0; overflow-y: auto; padding-top: 1.25rem; border-top: 1px solid rgb(255 255 255 / 0.16); }
+    .side-pages > p { padding: 0 1rem 0.375rem; color: #d8d5c6; font-size: 0.875rem; }
+    .side-page {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      width: 100%;
+      min-height: 2.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 99px;
+      font-size: 0.9375rem;
+      line-height: 1.5rem;
+      text-align: left;
+    }
+    .side-page[aria-current] { background: rgb(255 255 255 / 0.14); font-weight: 700; }
+    .side-end .live { justify-content: flex-start; padding-inline: 1rem; }
+    .side-office { flex-direction: row; gap: 0.875rem; padding: 0.625rem 1rem; font-size: inherit; }
+    .side-end .account { justify-content: flex-start; padding: 0.375rem 1rem 0.375rem 0.375rem; background: rgb(255 255 255 / 0.1); }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.side-search, .side-place:not([aria-current]), .side-page:not([aria-current]), .side-office, .side-end .account):hover { background: rgb(255 255 255 / 0.18); }
+  }
+  .live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+  .live > i {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 99px;
+    background: var(--color-rose-600);
+  }
+  .live[data-live] > i {
+    background: var(--color-emerald-600);
+  }
+  .account {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+    border-radius: 99px;
+    background: var(--color-white);
+    box-shadow: var(--shadow-pane);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    list-style: none;
+  }
+  .account::-webkit-details-marker {
+    display: none;
+  }
+  .account-face {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 99px;
+    background: var(--color-amber-400);
+    color: var(--color-slate-900);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  :is(.side-place, .tab) b {
+    min-width: 1.5rem;
+    padding-inline: 0.375rem;
+    border-radius: 99px;
+    background: var(--color-amber-400);
+    color: var(--color-slate-900);
+    font-size: 0.875rem;
+    line-height: 1.5rem;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  /* On the gold itself the count is black. */
+  :is(.side-place, .tab)[aria-current] b {
+    background: var(--color-slate-900);
+    color: var(--color-white);
+  }
+  .sheet {
+    width: 100%;
+    max-width: 100rem;
+    padding-inline: 0 1.5rem;
+  }
+  @media (width < 64rem) {
+    .sheet { padding-inline: 0.75rem; }
+  }
+  /* The head of a page: its name, one line of help, and what it can do. */
+  .room {
+    padding-bottom: 0.25rem;
+  }
+
+  /* The guided demo: one thin line above the dashboard, and the dashboard begins below it. */
+  .switch {
+    --line: 3rem;
+    position: relative;
+    z-index: 1060;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: var(--line);
+    padding-inline: 0.75rem;
+    border-bottom: 1px solid rgb(8 32 24 / 0.12);
+    background: var(--color-white);
+    font-size: 0.9375rem;
+  }
+  .switch p { margin-right: auto; }
+  .switch .btn { min-height: 2.25rem; padding-block: 0.25rem; white-space: nowrap; }
+  .switch .btn[data-turn] { border-color: var(--color-amber-400); background: var(--color-amber-400); }
+  @media (pointer: coarse) {
+    .switch .btn { min-height: 2.75rem; }
+  }
+  @media (width >= 64rem) {
+    .switch { position: fixed; inset: 0 0 auto; padding-inline: 1.25rem; }
+    .switched .shell { --bar: 4.25rem; }
+    .switched > :not(.switch, .shell, dialog) { margin-top: 3rem; }
+    .switched .shell .bar { top: 3rem; }
+  }
+
+  /* The first page: what stands how, what comes next, where it is, and when it is due. */
+  .board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    max-width: 112rem;
+    padding: 0 1.5rem 4rem 0;
+  }
+  @media (width < 64rem) {
+    .board { padding: 0.5rem 0.75rem 1.5rem; gap: 0.75rem; }
+    .board-part { padding: 1rem 1rem 1.25rem; }
+  }
+  .board-title {
+    font-family: var(--font-tall);
+    font-size: 3rem;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+  .tall {
+    font-family: var(--font-tall);
+    font-weight: 400;
+    text-transform: uppercase;
+  }
+  @media (width >= 64rem) {
+    .board-title { font-size: 4.5rem; }
+  }
+  .board-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: inherit;
+  }
+  .space-y-4 > .board-row { gap: 1rem; }
+  @media (width >= 64rem) {
+    .board-row--share { grid-template-columns: 22rem minmax(0, 1fr); }
+    .board-row--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (width >= 80rem) {
+    .board-row--next { grid-template-columns: minmax(26rem, 5fr) minmax(0, 7fr); }
+    /* Without a next complaint of their own, the lists are the subject and the counts stand beside them. */
+    .board-row--desk:not([data-mine]) { grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
+    .board-row--desk:not([data-mine]) > :first-child { order: 1; }
+    .board-row--desk[data-mine] { grid-template-columns: minmax(24rem, 5fr) minmax(0, 8fr); align-items: start; }
+  }
+  .map-size {
+    width: min(100%, 36rem);
+  }
+  /* The map lies on the paper itself, as large as the row lets it be. */
+  .where {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+  @media (width >= 48rem) {
+    .where { grid-template-columns: 13rem minmax(0, 1fr); padding: 0.75rem 0 0 1rem; }
+  }
+  .first-run {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 2.5rem;
+    padding: 1.5rem;
+    border-radius: var(--radius-pane);
+    background: var(--color-white);
+  }
+  .first-run p { max-width: 58ch; flex: 1 1 22rem; font-size: 1.125rem; line-height: 1.625rem; font-weight: 500; }
+
+  /* All complaints as one bar, in the full colours of their states. */
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    overflow: hidden;
+    border-radius: 1.25rem;
+  }
+  .strip:empty { display: none; }
+  .strip > button {
+    display: flex;
+    flex: 1 1 15rem;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+    min-height: 5.25rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--color-white);
+    text-align: left;
+    line-height: 1.375rem;
+    transition: filter 150ms ease;
+  }
+  .strip b { font-size: 3.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  /* White, with the gold only at its number: the next complaint below is the one large piece of gold. */
+  .strip > [data-tone="waiting"] b { min-width: 3.5rem; padding-inline: 0.75rem; border-radius: 0.875rem; background: var(--color-amber-400); text-align: center; }
+  .strip > [data-tone="soon"] { background: var(--color-amber-100); }
+  .strip > [data-tone="working"] { background: #22302a; color: var(--color-white); }
+  .strip > [data-tone="late"] { background: var(--color-rose-600); color: var(--color-white); }
+  .strip > [data-tone="done"] { background: var(--color-emerald-600); color: var(--color-white); }
+  .strip > button:focus-visible { outline-offset: -5px; outline-color: currentColor; }
+  @media (width < 40rem) {
+    .strip > button { flex-basis: 40%; min-height: 4.5rem; gap: 0.75rem; padding: 0.5rem 0.875rem; }
+    .strip b, .strip > [data-tone="waiting"] b { min-width: 0; font-size: 2.5rem; }
+  }
+
+  /* A taluka beside the map. */
+  .place {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 99px;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 500;
+    text-align: left;
+  }
+  .place b { font-variant-numeric: tabular-nums; }
+  .place[aria-pressed="true"] { background: var(--color-slate-900); color: var(--color-white); font-weight: 700; }
+
+  /* The days: hatched bars, and a lens that rides to the one that is read. */
+  .days {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    height: 16rem;
+    margin-top: 1.75rem;
+  }
+  .days-lines {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: calc(100% - 2rem);
+    color: var(--color-slate-600);
+    font-size: 0.8125rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .days-lines > span { height: 0; line-height: 0; }
+  .days-bars {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    background: linear-gradient(var(--color-slate-200) 1px, transparent 1px) 0 0 / 100% calc((100% - 2rem) / 4) repeat-y;
+  }
+  .days-bars > button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: var(--radius-lg);
+  }
+  .days-bars > button::after {
+    /* The lines end where the names of the days begin. */
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: -1;
+    height: calc(2rem - 1px);
+    background: var(--color-white);
+  }
+  .days-bars { isolation: isolate; }
+  [data-tone="late"] { --tone: var(--color-rose-600); }
+  [data-tone="waiting"] { --tone: var(--color-amber-400); }
+  [data-tone="working"] { --tone: #22302a; }
+  .days-bar {
+    position: relative;
+    flex: 1;
+  }
+  .days-bar > i,
+  .days-lens > i {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: min(60%, 3rem);
+    translate: -50% 0;
+    border-radius: 0.625rem 0.625rem 0 0;
+  }
+  .days-bar > i {
+    background: repeating-linear-gradient(135deg, var(--tone) 0 2px, transparent 2px 6px) var(--color-white);
+    box-shadow: inset 0 0 0 1.5px var(--tone);
+  }
+  .days-lens {
+    position: absolute;
+    top: -0.75rem;
+    bottom: 2rem;
+    left: 0;
+    z-index: 1;
+    width: calc(100% / 9);
+    translate: calc(var(--at) * 100%) 0;
+    pointer-events: none;
+    transition: translate 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .days-lens > i {
+    background: var(--tone);
+    transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+  }
+  .days-name {
+    height: 2rem;
+    padding-top: 0.5rem;
+    overflow: hidden;
+    color: var(--color-slate-600);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    text-align: center;
+  }
+  @media (width < 40rem) {
+    .days { gap: 0.5rem; }
+    .days-name { font-size: 0.75rem; }
+  }
+  [aria-pressed="true"] > .days-name {
+    height: 1.75rem;
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+    border-radius: 99px;
+    background: var(--color-slate-900);
+    color: var(--color-white);
+    font-weight: 700;
+  }
+  .days-tip {
+    position: absolute;
+    left: calc((var(--at) + 0.5) * 100% / 9);
+    z-index: 3;
+    display: grid;
+    margin-bottom: 2.5rem;
+    padding: 0.5rem 0.875rem;
+    translate: calc(var(--lean) * -100%) 0;
+    border-radius: var(--radius-lg);
+    background: var(--color-slate-900);
+    color: var(--color-white);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    pointer-events: none;
+    transition: left 280ms cubic-bezier(0.22, 1, 0.36, 1), translate 280ms cubic-bezier(0.22, 1, 0.36, 1), bottom 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .due {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.875rem;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-lg);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    text-align: left;
+  }
+
+  .gauge {
+    position: relative;
+    max-width: 17rem;
+    margin: 0.75rem auto 0;
+  }
+  .gauge path { fill: none; stroke: rgb(255 255 255 / 0.18); stroke-width: 16; stroke-linecap: round; }
+  .gauge path.grow-ring { stroke: var(--color-emerald-300); }
+  .gauge line { stroke: rgb(255 255 255 / 0.3); stroke-width: 1.5; }
+  .gauge line[data-lit] { stroke: var(--color-white); }
+  .gauge circle { fill: var(--color-white); stroke: var(--color-plate); stroke-width: 4; }
+  .gauge > p {
+    position: absolute;
+    inset: auto 0 0;
+    display: grid;
+    text-align: center;
+  }
+  .gauge b { font-size: 2.75rem; line-height: 2.75rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .gauge small { font-size: 0.875rem; line-height: 1.25rem; }
+  .donut {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem 2.5rem;
+    margin-top: 1rem;
+  }
+  .donut circle { transition: opacity 160ms ease, stroke-width 160ms var(--ease-out); }
+  .donut > dl { flex: 1 1 15rem; }
+  .donut-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem;
+    font-size: 1rem;
+  }
+  .donut-row + .donut-row { border-top: 1px solid var(--color-slate-200); }
+  .donut-row[data-on] { background: var(--color-slate-100); }
+  .donut-row dt { display: flex; align-items: center; gap: 0.625rem; }
+  .donut-row dt i { flex: none; width: 0.875rem; height: 0.875rem; border-radius: 0.3125rem; }
+  .donut-row dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .donut-row dd span { display: inline-block; min-width: 2.75rem; color: var(--color-slate-600); text-align: right; }
+  .ranked {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 6.5rem;
+    align-items: center;
+    gap: 1rem;
+    width: calc(100% + 1.5rem);
+    min-height: 2.75rem;
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    border-radius: var(--radius-lg);
+    font-size: 0.9375rem;
+    text-align: left;
+  }
+  .ranked-way { display: block; height: 0.875rem; }
+  .ranked-way > span { display: flex; gap: 2px; height: 100%; }
+  .ranked-way i { border-radius: 0.1875rem; }
+  .ranked-way i:first-child { border-start-start-radius: 0.4375rem; border-end-start-radius: 0.4375rem; }
+  .ranked-way i:last-child { border-start-end-radius: 0.4375rem; border-end-end-radius: 0.4375rem; }
+  @media (width < 40rem) {
+    .ranked { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 1rem; padding-block: 0.625rem; }
+    .ranked-way { grid-row: 2; grid-column: 1 / -1; }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .strip > button:hover { filter: brightness(1.08); }
+    :is(.due, .ranked):hover { background: var(--color-brand-50); }
+    .place:not([aria-pressed="true"]):hover { background: var(--color-white); }
+  }
+
+  /* The four steps of a case. */
+  .journey {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+    --done: var(--color-plate);
+    isolation: isolate;
+  }
+  .journey[data-done] { --done: var(--color-emerald-600); }
+  .journey::before,
+  .journey::after {
+    content: "";
+    position: absolute;
+    top: 0.75rem;
+    left: calc(50% / var(--n, 4));
+    z-index: -1;
+    width: calc(100% - 100% / var(--n, 4));
+    height: 0.25rem;
+    border-radius: 99px;
+    background: var(--color-slate-200);
+  }
+  .journey::after {
+    background: var(--done);
+    transform: scaleX(var(--way));
+    transform-origin: left;
+  }
+  .journey li {
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+    color: var(--color-slate-600);
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    text-align: center;
+  }
+  .journey li > span,
+  .journey button > span:first-child {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--color-slate-300);
+    border-radius: 99px;
+    background: var(--color-white);
+    font-weight: 700;
+  }
+  .journey li[data-past] { color: var(--color-slate-900); }
+  .journey li[data-past] > span,
+  .journey li[data-past] button > span:first-child { border-color: var(--done); background: var(--done); color: var(--color-white); }
+  .journey li[aria-current] { font-weight: 700; }
+  /* With all its steps it is wider than a phone, so it moves inside itself. */
+  .journey-hold { overflow-x: auto; padding-block: 0.25rem; }
+  .journey-hold .journey { min-width: calc(var(--n) * 5.25rem); }
+  .journey button {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.25rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding-inline: 0.125rem;
+    border-radius: 0.5rem;
+    font-weight: inherit;
+  }
+  .journey button:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+  /* The black column. Gold on it is the one thing to press. */
+  .act {
+    border-radius: var(--radius-pane);
+    box-shadow: var(--shadow-pane);
+    padding: 1.5rem;
+    background: var(--color-plate);
+    color: var(--color-white);
+  }
+  .act-says {
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+  .act .stone {
+    filter: drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 -2px #fff);
+  }
+  .act .label {
+    color: var(--color-white);
+  }
+  .act .field {
+    border-color: transparent;
+  }
+  .act .btn {
+    border-color: rgb(255 255 255 / 0.5);
+    background: transparent;
+    color: var(--color-white);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .act .btn:hover:not(:disabled) {
+      background: rgb(255 255 255 / 0.12);
+    }
+  }
+  .act .btn-act {
+    border-color: var(--color-amber-400);
+    background: var(--color-amber-400);
+    color: var(--color-slate-900);
+    font-weight: 700;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .act .btn-act:hover:not(:disabled) {
+      border-color: var(--color-amber-300);
+      background: var(--color-amber-300);
+    }
+  }
+  .act-do {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+  }
+  .act-buttons {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.625rem;
+  }
+  /* After a decision the next complaint is the gold one. */
+  .act-do[data-saved] .btn-act {
+    border-color: rgb(255 255 255 / 0.5);
+    background: transparent;
+    color: var(--color-white);
+  }
+  .step {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 99px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .step:hover:not(:disabled) {
+      background: rgb(255 255 255 / 0.12);
+    }
+  }
+  .step:disabled {
+    opacity: 0.4;
+  }
+  /* Your turn: the one large piece of gold. */
+  .next-up {
+    display: flex;
+    flex-direction: column;
+    min-height: 20rem;
+    overflow: clip;
+    border-radius: var(--radius-pane);
+    background: var(--color-amber-400);
+  }
+  .next-up--none { min-height: 0; align-self: start; padding: 1.5rem; background: var(--color-white); }
+  .next-up .stone { filter: drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 -2px #fff); }
+  .next-up :focus-visible { outline-color: var(--color-slate-900); }
+  .next-first { display: flex; flex: 1; flex-direction: column; align-items: flex-start; padding: 1.75rem; }
+  .next-first > .btn { margin-top: auto; }
+  .next-name { font-size: 2.75rem; line-height: 0.98; text-wrap: balance; }
+  .next-said {
+    margin-block: 1.5rem 1rem;
+    font-size: 1.5rem;
+    line-height: 2.125rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+  .next-rest { padding: 0.75rem 1.75rem 1rem; background: var(--color-amber-300); }
+  .next-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.875rem;
+    width: calc(100% + 1rem);
+    margin-inline: -0.5rem;
+    padding: 0.5rem;
+    border-radius: var(--radius-lg);
+    font-size: 0.9375rem;
+    text-align: left;
+  }
+  .next-row:is(:hover, :focus-visible) {
+    background: rgb(255 255 255 / 0.4);
+  }
+  @media (width >= 96rem) {
+    .next-first, .next-rest { padding-inline: 2.25rem; }
+    .next-first { padding-block: 2.25rem; }
+    .next-name { font-size: 4rem; }
+    .next-said { margin-block: 2.25rem 1.25rem; font-size: 2rem; line-height: 2.625rem; }
+  }
+  @media (width < 40rem) {
+    .next-first { padding: 1.25rem; }
+    .next-rest { padding-inline: 1.25rem; }
+    .next-name { font-size: 2.125rem; }
+    .next-said { font-size: 1.25rem; line-height: 1.75rem; }
+  }
+
+  /* The complaints: the list, the case, the decision. Each goes up and down by itself, so none of them is ever lost. */
+  @media (width >= 80rem) {
+    .panes {
+      display: grid;
+      grid-template-columns: 21.5rem minmax(0, 1fr);
+      gap: 1rem;
+      height: calc(100dvh - var(--bar) - var(--tabs) - var(--pick));
+      padding: 0 1.25rem 1rem 0;
+    }
+    .pane-list {
+      overflow-y: auto;
+      border-radius: var(--radius-pane);
+      background: var(--color-white);
+      box-shadow: var(--shadow-pane);
+    }
+  }
+  .pane-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding: 0.75rem;
+    background: var(--color-white);
+  }
+  .case {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: calc(100dvh - var(--bar) - var(--pick));
+  }
+  .case-side {
+    display: contents;
+  }
+  .case-read {
+    min-width: 0;
+    border-radius: var(--radius-pane);
+    background: var(--color-white);
+    box-shadow: var(--shadow-pane);
+  }
+  .case-head {
+    display: grid;
+    gap: 1rem;
+    padding: 0.75rem 1rem 0;
+  }
+  .case-part {
+    max-width: 50rem;
+    padding: 1.5rem 1rem;
+  }
+  .case-part + .case-part {
+    padding-top: 0.25rem;
+  }
+  .said {
+    max-width: 38ch;
+    font-size: 1.625rem;
+    line-height: 2.25rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+  .said:lang(mr),
+  .said:lang(hi) {
+    line-height: 2.75rem;
+  }
+  .case-who {
+    overflow: clip;
+    border-radius: var(--radius-pane);
+    background: var(--color-white);
+    box-shadow: var(--shadow-pane);
+  }
+  .case-who:empty {
+    display: none;
+  }
+  .case-who > * + * {
+    border-top: 1px solid var(--color-slate-200);
+  }
+  .case-who .disclosure > summary {
+    padding: 0.875rem 1.25rem;
+    font-size: 0.9375rem;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .case-who .disclosure > summary:hover {
+      background: var(--color-brand-50);
+    }
+  }
+  .room .prose-line {
+    max-width: 90ch;
+  }
+  /* The assistant: what can be asked, and the conversation. */
+  .talk {
+    display: grid;
+    gap: 1rem;
+    padding: 0.5rem 0.75rem 0;
+  }
+  .talk > * {
+    border-radius: var(--radius-pane);
+    background: var(--color-white);
+    box-shadow: var(--shadow-pane);
+  }
+  .talk-side {
+    padding: 1.5rem;
+  }
+  @media (width >= 64rem) {
+    .talk { padding: 0 1.25rem 1rem 0; }
+  }
+  @media (width >= 80rem) {
+    .talk {
+      grid-template-columns: 24rem minmax(0, 1fr);
+      height: calc(100dvh - var(--bar) - var(--pick));
+    }
+    .talk-side { padding: 2rem 1.75rem; overflow-y: auto; }
+  }
+  .map-page {
+    display: grid;
+    gap: 1rem;
+    padding: 0 0.75rem;
+  }
+  .map-hold {
+    height: 60vh;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--radius-pane);
+    box-shadow: var(--shadow-pane);
+  }
+  .map-side {
+    padding: 1.5rem;
+    border-radius: var(--radius-pane);
+    background: var(--color-white);
+    box-shadow: var(--shadow-pane);
+  }
+  @media (width >= 64rem) {
+    .map-page {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+      height: calc(100dvh - var(--bar) - var(--tabs) - var(--pick));
+      padding: 0 1.25rem 1rem 0;
+    }
+    .map-hold { height: 100%; }
+    .map-side { padding: 1.75rem; overflow-y: auto; }
+  }
+  .talk[data-new] { grid-template-columns: minmax(0, 1fr); }
+  .talk[data-new] > .talk-side { display: none; }
+  .team-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.875rem;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-lg);
+    text-align: left;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .team-row:hover {
+      background: var(--color-brand-50);
+    }
+  }
+  .team-row[aria-current] {
+    border-radius: var(--radius-lg);
+    background: var(--color-amber-400);
+  }
+  .team-row[aria-current] * {
+    color: inherit !important;
+  }
+  .team-row:focus-visible {
+    outline-offset: -2px;
+  }
+  .dot {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 99px;
+    background: var(--color-amber-400);
+    box-shadow: 0 0 0 1.5px var(--color-slate-900);
+  }
+  /* On a phone the decision stays under the thumb. */
+  @media (width < 80rem) {
+    .case { padding-inline: 0.75rem; }
+    .act { margin-inline: -0.75rem; }
+    .case-read { flex: 1; }
+    .case-who { order: 1; }
+    .act {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      order: 2;
+      border-radius: var(--radius-pane) var(--radius-pane) 0 0;
+      padding: 1rem 1rem max(0.875rem, env(safe-area-inset-bottom));
+    }
+    .act .act-says { font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
+    .act-do { margin-top: 0.625rem; }
+    .act-buttons { flex-direction: row; }
+    .act-buttons > * { flex: 1; }
+  }
+  @media (width >= 80rem) {
+    .case {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 21.5rem;
+      gap: 1rem;
+      height: 100%;
+      min-height: 0;
+    }
+    .case-read,
+    .case-side {
+      overflow-y: auto;
+    }
+    .case-side {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      border-radius: var(--radius-pane);
+    }
+    :is(.act, .case-who) {
+      flex: none;
+    }
+    .case-head {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      padding: 1.5rem 2rem 0.75rem;
+      background: var(--color-white);
+    }
+    .case-part {
+      padding: 1.75rem 2rem;
+    }
+  }
+
+  .spot {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -1.375rem;
+  }
+  .spot b {
+    display: grid;
+    place-items: center;
+    min-width: 1.625rem;
+    height: 1.625rem;
+    border: 2px solid var(--color-plate);
+    border-radius: 99px;
+    background: var(--color-slate-800);
+    color: var(--color-white);
+    font-size: 0.875rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    transition: scale 160ms var(--ease-out), border-color 160ms ease;
+  }
+  .spot[data-waits] b {
+    background: var(--color-amber-400);
+    color: var(--color-slate-900);
+  }
+  /* The name is a small street plate, so it reads on the hills and on the green. */
+  .spot span {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 0.9375rem);
+    translate: -50% 0;
+    padding: 0 0.375rem;
+    border-radius: 0.5rem;
+    background: var(--color-plate);
+    color: var(--color-white);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .spot span[data-side="up"] {
+    top: auto;
+    bottom: calc(50% + 0.9375rem);
+  }
+  .spot span[data-side="right"] {
+    left: calc(50% + 1rem);
+    top: calc(50% - 0.625rem);
+    translate: none;
+  }
+  .spot span[data-side="left"] {
+    left: auto;
+    right: calc(50% + 1rem);
+    top: calc(50% - 0.625rem);
+    translate: none;
+  }
+  .spot span[data-side="none"] {
+    opacity: 0;
+  }
+  .spot:is(:hover, :focus-visible, [data-on]) {
+    z-index: 3;
+  }
+  .spot:is(:hover, :focus-visible, [data-on]) b {
+    border-color: var(--color-white);
+    scale: 1.2;
+  }
+  .spot:is(:hover, :focus-visible, [data-on]) span {
+    background: var(--color-white);
+    color: var(--color-plate);
+    opacity: 1;
+  }
+
+  /* What kind of work it is. One colour, because a colour always means a state. */
+  .kind {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    color: var(--color-brand-800);
+  }
+
+  .page-title {
+    font-family: var(--font-tall);
+    font-size: 2.25rem;
+    line-height: 1;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  @media (width >= 64rem) {
+    .page-title { font-size: 3.25rem; }
+    .case-head .page-title { font-size: 2.75rem; }
+  }
+  .section-title {
+    font-size: 1.1875rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .prose-line {
+    max-width: 65ch;
+  }
+
+  /* A kilometre stone. The cap says how the promise stands, the number how far it still is. */
+  .stone {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 2.375rem;
+    height: 3.125rem;
+    padding: 1rem 0 0.125rem;
+    background: url("/stones/black.webp") center / 100% 100% no-repeat;
+    color: var(--color-slate-900);
+    text-align: center;
+  }
+  .stone[data-state="near"] {
+    background-image: url("/stones/yellow.webp");
+  }
+  .stone[data-state="late"] {
+    background-image: url("/stones/red.webp");
+  }
+  .stone[data-state="done"] {
+    background-image: url("/stones/green.webp");
+  }
+  .stone b {
+    font-size: 1.1875rem;
+    line-height: 1.25rem;
+    font-weight: 700;
+  }
+  .stone small {
+    font-size: 0.75rem;
+    line-height: 0.9375rem;
+    font-weight: 600;
+  }
+  .stone--big {
+    width: 5.25rem;
+    height: 7rem;
+    padding: 2.375rem 0 0.375rem;
+  }
+  .stone--big b {
+    font-size: 2.25rem;
+    line-height: 2.25rem;
+  }
+  .stone--big small {
+    font-size: 0.8125rem;
+    line-height: 1rem;
+  }
+  /* The stone and beside it the words for its number. */
+  .when {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    font-weight: 600;
+  }
+
+  .case-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 1.25rem;
+    align-items: center;
+    width: 100%;
+    padding: 0.625rem 1rem;
+    text-align: left;
+    transition: background-color 150ms ease;
+  }
+  .case-row:focus-visible {
+    background: var(--color-brand-50);
+    outline-offset: -2px;
+  }
+
+  .case-row[aria-current="true"] {
+    background: var(--color-amber-100);
+  }
+  /* The narrow list beside an open case. */
+  .case-row--slim {
+    gap: 0.875rem;
+    padding: 0.625rem 1rem 0.625rem 0.75rem;
+  }
+  .part--slim {
+    top: 6.75rem !important;
+    padding-inline: 0.75rem;
+  }
+  /* A list that lies on the page itself is a pane. */
+  .rows {
+    overflow: clip;
+    border-radius: var(--radius-pane);
+    background: var(--color-white);
+    box-shadow: var(--shadow-pane);
+  }
+  /* The state of a part of a list, said once. It stays in sight while its rows go by. */
+  .part {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem 0.5rem;
+    border-bottom: 1px solid var(--color-slate-200);
+    background: var(--color-white);
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+  }
+  @media (width < 80rem) {
+    .part {
+      top: var(--bar);
+    }
+  }
+
+  .grows {
+    field-sizing: content;
+    min-height: 2.75rem;
+    max-height: 9rem;
+    resize: none;
+  }
+
+  /* Places, pages, filters and views: a row of words, and a pill under the one that is on. components/Segments.tsx moves it. */
+  .segments {
+    position: relative;
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    gap: 0.125rem;
+    padding: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: 99px;
+    background: var(--color-white);
+    box-shadow: var(--shadow-pane);
+    isolation: isolate;
+  }
+  :is(.panel, .case-read, .pane-list) .segments {
+    background: var(--color-slate-100);
+    box-shadow: none;
+  }
+  .segments[data-way]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.25rem;
+    left: var(--from);
+    right: var(--to);
+    z-index: -1;
+    border-radius: 99px;
+    background: var(--color-amber-400);
+    --lead: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    --trail: 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .segments[data-way="right"]::before { transition: right var(--lead), left var(--trail); }
+  .segments[data-way="left"]::before { transition: left var(--lead), right var(--trail); }
+  .choice {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.375rem;
+    padding-inline: 1rem;
+    border-radius: 99px;
+    color: var(--color-slate-700);
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color 120ms ease, background-color 150ms ease;
+  }
+  :is(.choice, .strip button, .case-row, .dock button, .bar button):active {
+    opacity: 0.8;
+  }
+  .choice span {
+    color: var(--color-slate-600);
+    font-variant-numeric: tabular-nums;
+  }
+  .choice:is([aria-pressed="true"], [aria-current], [aria-selected="true"]) {
+    background: var(--color-amber-400);
+    color: var(--color-slate-900);
+  }
+  .segments[data-way] > .choice:is([aria-pressed="true"], [aria-current], [aria-selected="true"]) {
+    background: transparent;
+  }
+  .choice:is([aria-pressed="true"], [aria-current], [aria-selected="true"]) span {
+    color: inherit;
+  }
+  .segments .choice:focus-visible {
+    outline-offset: -4px;
+  }
+  .segments .choice:is([aria-pressed="true"], [aria-current], [aria-selected="true"]):focus-visible {
+    outline-color: var(--color-slate-900);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .case-row:not([aria-current="true"]):hover {
+      background: var(--color-brand-50);
+    }
+    .choice:not([aria-pressed="true"], [aria-current], [aria-selected="true"]):hover {
+      background: var(--color-brand-100);
+      color: var(--color-slate-900);
+    }
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    padding: 0.125rem 0.625rem;
+    border: 1px solid transparent;
+    border-radius: 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    font-weight: 600;
+    max-width: 100%;
+  }
+
+  .skeleton {
+    border-radius: var(--radius-sm);
+    background: var(--color-slate-200);
+  }
+
+  /* On a phone the places float under the thumb. */
+  .dock {
+    z-index: 1060;
+    position: fixed;
+    inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+    display: flex;
+    padding: 0.375rem;
+    border-radius: 1.75rem;
+    background: var(--color-slate-900);
+    box-shadow: var(--shadow-float);
+  }
+  @media (width >= 64rem) {
+    .dock { display: none; }
+  }
+  .tab {
+    position: relative;
+    display: grid;
+    flex: 1;
+    place-items: center;
+    align-content: center;
+    gap: 0.125rem;
+    min-width: 0;
+    min-height: 3.5rem;
+    border-radius: 1.375rem;
+    color: var(--color-slate-200);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 500;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+  /* Five places on a small phone: a longer name gets more room. */
+  @media (width < 26rem) {
+    .dock:has(> :nth-child(5)) > .tab { flex: 1 1 auto; padding-inline: 0.375rem; font-size: 0.75rem; }
+  }
+  .tab > span {
+    text-align: center;
+    line-height: 1rem;
+  }
+  .tab[aria-current="page"] {
+    background: var(--color-amber-400);
+    color: var(--color-slate-900);
+    font-weight: 700;
+  }
+  .tab[aria-current="page"]:focus-visible {
+    outline-offset: -5px;
+    outline-color: var(--color-plate) !important;
+  }
+  .tab b {
+    position: absolute;
+    top: 0.25rem;
+    left: calc(50% + 0.5rem);
+    min-width: 1.25rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
+
+  [data-paint] { background: var(--color-plate); color: var(--color-white); }
+  [data-paint="waiting"] { background: var(--color-amber-400); color: var(--color-slate-900); }
+  [data-paint="working"] { background: var(--color-slate-800); }
+  [data-paint="late"] { background: var(--color-rose-600); }
+  [data-paint="done"] { background: var(--color-emerald-600); }
+
+  .on-plate {
+    scrollbar-color: #ffffff38 transparent;
+  }
+  .on-plate :is(button, a, summary):focus-visible {
+    outline-color: var(--color-white);
+  }
+
+  /* Fingers need more room than a mouse. */
+  @media (pointer: coarse) {
+    .btn,
+    .field,
+    .choice,
+    .record-link {
+      min-height: 2.75rem;
+    }
+  }
+
+  .disclosure > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.5rem;
+    font-weight: 600;
+    list-style: none;
+  }
+  .disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  .disclosure > summary::after {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 2px solid var(--color-slate-600);
+    border-bottom: 2px solid var(--color-slate-600);
+    rotate: 45deg;
+    transition: rotate 150ms ease;
+  }
+  .disclosure[open] > summary::after {
+    rotate: 225deg;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .disclosure > summary:hover {
+      background: var(--color-slate-50);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .disclosure::details-content {
+      height: 0;
+      overflow: clip;
+      transition: height 220ms var(--ease-out), content-visibility 220ms allow-discrete;
+    }
+    .disclosure[open]::details-content {
+      height: auto;
+    }
+    /* The complaints come onto the map from the north to the south, once. */
+    .spot {
+      animation: spot-in 260ms var(--ease-out) backwards;
+      animation-delay: calc(var(--i) * 28ms + 120ms);
+    }
+    .grow-ring {
+      animation: grow-ring 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .days-bar > i,
+    .mini-bars > span > i > i {
+      transform-origin: bottom;
+      animation: grow-up 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    dialog[open] {
+      transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+      @starting-style {
+        opacity: 0;
+        transform: scale(0.97);
+      }
+    }
+  }
+
+  kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding-inline: 0.375rem;
+    border: 1px solid var(--color-slate-300);
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
+    font-family: inherit;
+    font-size: 0.875rem;
+    color: var(--color-slate-700);
+  }
+}
+
+/* Going from one page to the next. The list stays usable while the pictures move. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 280ms;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(.page-old) {
+  animation: 90ms ease both page-out;
+}
+::view-transition-new(.page-new) {
+  animation: 240ms var(--ease-out) both page-in;
+}
+::view-transition-group(.stone-grows) {
+  z-index: 10;
+  animation-duration: 360ms;
+}
+::view-transition-old(.stone-grows),
+::view-transition-new(.stone-grows) {
+  width: 100%;
+  height: 100%;
+}
+::view-transition-new(.row-new) {
+  animation: 420ms var(--ease-out) both row-in;
+}
+::view-transition-old(.row-old) {
+  animation: 160ms ease both page-out;
+}
+
+@keyframes grow-ring {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes spot-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    translate: -2rem 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    animation: page-in 180ms var(--ease-out);
+  }
+  .skeleton {
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+}
+
+/* Less motion: nothing moves or grows, but a colour still changes softly. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-property: color, background-color, border-color, opacity !important;
+  }
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* On a case the notice stands above the decision, never on it. */
+body:has(.decide) .notice { bottom: 10rem; }
+
+/* The map brings its own styles, so its buttons are made larger here. */
+@media (pointer: coarse) {
+  .leaflet-touch .leaflet-bar a {
+    width: 2.75rem;
+    height: 2.75rem;
+    line-height: 2.75rem;
+  }
+}
+
+/* The map library's own styles stand in no layer, so these must not either. */
+.map-hold .leaflet-container { background: var(--color-ground); font: inherit; }
+.map-hold .leaflet-bar { border: 0; }
+.map-hold .leaflet-bar a { width: 2.75rem; height: 2.75rem; border: 0; background: var(--color-slate-900); color: var(--color-white); line-height: 2.75rem; }
+.map-hold .leaflet-bar a:first-child { border-radius: 1.375rem 1.375rem 0 0; }
+.map-hold .leaflet-bar a:last-child { border-radius: 0 0 1.375rem 1.375rem; }
+.map-hold .leaflet-bar a.leaflet-disabled { color: var(--color-slate-300); }
+.map-hold .leaflet-control-attribution a { color: var(--color-slate-900); text-decoration: underline; }
+.map-name { padding: 0.125rem 0.5rem; border: 0; border-radius: 0.5rem; background: var(--color-slate-900); box-shadow: none; color: var(--color-white); font: 600 0.875rem/1.25rem var(--font-sans); }
+.map-name::before { display: none; }
