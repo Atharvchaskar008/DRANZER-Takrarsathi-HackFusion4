@@ -1,0 +1,383 @@
+"""What citizens are told: in the app for every update, and the messages that an officer sends by hand."""
+
+from __future__ import annotations
+
+from html import escape
+import logging
+import httpx
+
+from app.config import Settings
+from app.db import DatabaseRepository
+from app.security import mask_contact, scrub_pii
+
+logger = logging.getLogger(__name__)
+
+PENDING = "PENDING"
+UNKNOWN = "UNKNOWN"
+IN_APP = "IN_APP"  # The app shows it. Not a message that was sent.
+
+
+def build_safe_notification_body(
+    *,
+    grievance_id: str,
+    status: str,
+    identity_hiding: bool,
+    department_name: str,
+) -> str:
+    """Never expose complaint text or sensitive categories on lock-screen alerts or calls."""
+    if identity_hiding:
+        return (
+            f"Takrarsathi Update: Ticket {grievance_id} status is now '{status}'. "
+            "Open the Takrarsathi app securely to view details."
+        )
+    return (
+        f"Takrarsathi Update: Ticket {grievance_id} ({department_name}) status is now '{status}'. "
+        "Track or dispute resolution in the Takrarsathi app."
+    )
+
+
+def _format_e164(phone: str) -> str:
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    if len(digits) == 10:
+        digits = "91" + digits
+    return f"+{digits}" if not phone.strip().startswith("+") else f"+{digits}"
+
+
+def dispatch_citizen_notification(
+    repo: DatabaseRepository, *, grievance_id: str, status: str, identity_hiding: bool, department_name: str
+) -> list[dict]:
+    """Note that the app shows this update. The chat tells it at the citizen's next look (``chat_service.history``).
+
+    Nothing leaves the server here. Calls are made by ``update_calls``. WhatsApp is only a button for officers.
+    """
+    reopened = int((repo.get_grievance(grievance_id) or {}).get("dispute_count") or 0)
+    key = f"{grievance_id}:PUSH:{status}:{reopened}"  # One update about one case, however often this is called.
+    row = repo.create_notification(
+        grievance_id=grievance_id,
+        channel="PUSH",
+        recipient_masked="protected-in-app" if identity_hiding else "in the app",
+        message_body=build_safe_notification_body(
+            grievance_id=grievance_id, status=status, identity_hiding=identity_hiding, department_name=department_name
+        ),
+        # Never outside of the app for a protected complaint: other people in the home may see the phone.
+        status="WITHHELD_SAFETY_LOCK" if identity_hiding else IN_APP,
+        dedupe_key=key,
+    )
+    return [row or repo.get_notification(dedupe_key=key) or {}]
+
+
+def was_refused(status: str) -> bool:
+    """The provider answered no (HTTP 4xx), so the message certainly did not arrive."""
+    return status.startswith("LIVE_FALLBACK_4")
+
+
+def _send_recorded_message(repo: DatabaseRepository, settings: Settings, row: dict, phone: str) -> str:
+    outcome = _send_whatsapp_cloud(settings=settings, to_phone=phone, body=row["message_body"])
+    if outcome != "LIVE_SENT" and not was_refused(outcome):
+        outcome = UNKNOWN  # No clear answer. It may have arrived, so it is shown but never repeated.
+    try:
+        repo.update_notification_status(str(row["id"]), outcome, only_from=PENDING)
+    except Exception as exc:  # Already sent: a fault here must not make anyone send it again.
+        logger.error("Message %s: the result was not saved (%s)", row["id"], type(exc).__name__)
+    return outcome
+
+
+def build_autonomous_call_script(
+    *,
+    grievance: dict,
+    department_name: str,
+    custom_message: str | None = None,
+) -> str:
+    """Build a detailed autonomous voice-agent script while preserving strict privacy locks."""
+    gid = grievance["grievance_id"]
+    status = grievance["status"]
+    identity_hiding = bool(grievance.get("identity_hiding") or grievance.get("sensitive"))
+
+    if identity_hiding:
+        return (
+            f"Hello, this is the Nanded District Takrarsathi automated helpline. "
+            f"Your confidential reference number {gid} has a status update and is currently marked {status}. "
+            "To protect your privacy, no complaint or location details are spoken on this call. "
+            "Please open the Takrarsathi application securely to read the full officer update."
+        )
+
+    summary = scrub_pii(grievance.get("ai_summary") or "your civic grievance").rstrip(".")
+    taluka = grievance.get("broad_location_taluka") or "Nanded"
+    locality = grievance.get("broad_location_locality") or ""
+    place = f"{locality}, {taluka}" if locality else taluka
+    officer = grievance.get("assigned_officer") or "the assigned duty officer"
+    sla_days = grievance.get("sla_days") or 7
+    resolution_text = scrub_pii(grievance.get("resolution_text") or "").strip()
+
+    extra = ""
+    if custom_message and custom_message.strip():
+        extra = f" Officer note: {scrub_pii(custom_message.strip()).rstrip('.')}."
+    elif resolution_text:
+        extra = f" Latest action update: {resolution_text.rstrip('.')}."
+
+    prompt_action = ""
+    if status in {"Resolved", "Auto-Resolved"}:
+        prompt_action = (
+            " If your issue is completely fixed, press 1 on your keypad to confirm closure. "
+            "If the issue still needs work, press 2 to reopen it immediately for human inspection."
+        )
+    else:
+        prompt_action = (
+            f" The expected resolution timeline is {sla_days} days. "
+            "If this remains urgent or needs immediate escalation, press 2 on your keypad to flag it to a supervisor."
+        )
+
+    return (
+        f"Hello, this is the Nanded District Takrarsathi voice assistant calling regarding ticket {gid}. "
+        f"You reported {summary} near {place}. "
+        f"Your case is currently {status} with the {department_name}, handled by {officer}."
+        f"{extra}{prompt_action} Thank you."
+    )
+
+
+def dispatch_custom_outreach(
+    repo: DatabaseRepository,
+    settings: Settings,
+    *,
+    grievance: dict,
+    department_name: str,
+    channels: list[str],
+    custom_message: str | None,
+    phone: str | None = None,
+    email: str | None = None,
+    gather_action_url: str | None = None,
+) -> list[dict]:
+    """Dispatch officer-triggered WhatsApp, Twilio SMS, Autonomous Voice Call, or Email updates."""
+    grievance_id = grievance["grievance_id"]
+    status = grievance["status"]
+    identity_hiding = bool(grievance.get("identity_hiding") or grievance.get("sensitive"))
+
+    safe_default = build_safe_notification_body(
+        grievance_id=grievance_id,
+        status=status,
+        identity_hiding=identity_hiding,
+        department_name=department_name,
+    )
+    # Privacy lock: never allow custom details to leak sensitive category or complaint content
+    effective_body = (
+        safe_default
+        if identity_hiding
+        else (scrub_pii(custom_message.strip()) if custom_message and custom_message.strip() else safe_default)
+    )
+    spoken_call_script = build_autonomous_call_script(
+        grievance=grievance,
+        department_name=department_name,
+        custom_message=custom_message,
+    )
+
+    live_mode = settings.notification_mode.lower() == "live"
+    twilio_ready = bool(
+        live_mode
+        and settings.twilio_account_sid
+        and settings.twilio_auth_token
+        and settings.twilio_from_number
+    )
+    wa_ready = bool(
+        live_mode and settings.whatsapp_access_token and settings.whatsapp_phone_number_id
+    )
+
+    created: list[dict] = []
+    if identity_hiding:
+        safety_note = (
+            f"Safety Policy Lock ({grievance_id}): External WhatsApp, SMS, and automated voice calls "
+            "are withheld on Women Safety, Child Safety, and Identity-Protected reports to prevent exposure "
+            "on shared phones. Citizen status remains visible privately inside the Takrarsathi app."
+        )
+        for ch in dict.fromkeys(channels):
+            channel_code = (
+                "WHATSAPP_DEMO"
+                if ch == "whatsapp"
+                else ("EMAIL_DEMO" if ch == "email" else "PUSH")
+            )
+            created.append(
+                repo.create_notification(
+                    grievance_id=grievance_id,
+                    channel=channel_code,
+                    recipient_masked="protected-in-app",
+                    message_body=safety_note,
+                    status="WITHHELD_SAFETY_LOCK",
+                )
+            )
+        return created
+
+    for ch in dict.fromkeys(channels):
+        if ch == "whatsapp":
+            if not phone:
+                created.append(
+                    repo.create_notification(
+                        grievance_id=grievance_id,
+                        channel="WHATSAPP_DEMO",
+                        recipient_masked="anonymous",
+                        message_body=effective_body,
+                        status="SKIPPED_NO_PHONE",
+                    )
+                )
+                continue
+            # Recorded first: if saving fails nothing was sent, and pressing again is safe.
+            row = repo.create_notification(
+                grievance_id=grievance_id,
+                channel="WHATSAPP_DEMO",
+                recipient_masked=mask_contact(phone),
+                message_body=effective_body,
+                status=PENDING if wa_ready else "SIMULATED_SENT",
+            )
+            if row and wa_ready:
+                row["status"] = _send_recorded_message(repo, settings, row, phone)
+            created.append(row)
+        elif ch == "sms":
+            sms_body = f"[SMS via Twilio] {effective_body}"
+            if not phone:
+                created.append(
+                    repo.create_notification(
+                        grievance_id=grievance_id,
+                        channel="PUSH",
+                        recipient_masked="anonymous",
+                        message_body=sms_body,
+                        status="SKIPPED_NO_PHONE",
+                    )
+                )
+                continue
+            delivery = (
+                _send_twilio_sms(settings=settings, to_phone=phone, body=effective_body)
+                if twilio_ready
+                else "SIMULATED_SENT"
+            )
+            created.append(
+                repo.create_notification(
+                    grievance_id=grievance_id,
+                    channel="PUSH",
+                    recipient_masked=mask_contact(phone),
+                    message_body=sms_body,
+                    status=delivery,
+                )
+            )
+        elif ch == "voice_call":
+            call_body = f"[Twilio Voice Call] {spoken_call_script}"
+            if not phone:
+                created.append(
+                    repo.create_notification(
+                        grievance_id=grievance_id,
+                        channel="PUSH",
+                        recipient_masked="anonymous",
+                        message_body=call_body,
+                        status="SKIPPED_NO_PHONE",
+                    )
+                )
+                continue
+            delivery = (
+                _send_twilio_call(
+                    settings=settings,
+                    to_phone=phone,
+                    spoken_text=spoken_call_script,
+                    gather_action_url=gather_action_url if not identity_hiding else None,
+                )
+                if twilio_ready
+                else "SIMULATED_SENT"
+            )
+            created.append(
+                repo.create_notification(
+                    grievance_id=grievance_id,
+                    channel="PUSH",
+                    recipient_masked=mask_contact(phone),
+                    message_body=call_body,
+                    status=delivery,
+                )
+            )
+        elif ch == "email":
+            recipient = mask_contact(email) if email else "anonymous"
+            created.append(
+                repo.create_notification(
+                    grievance_id=grievance_id,
+                    channel="EMAIL_DEMO",
+                    recipient_masked=recipient,
+                    message_body=effective_body,
+                    status="SIMULATED_SENT" if email else "SKIPPED_NO_EMAIL",
+                )
+            )
+
+    return created
+
+
+def _send_whatsapp_cloud(*, settings: Settings, to_phone: str, body: str) -> str:
+    """Send a WhatsApp Cloud API message with safe fallback status on sandbox errors."""
+    digits = "".join(ch for ch in to_phone if ch.isdigit())
+    if len(digits) == 10:
+        digits = "91" + digits
+    url = f"https://graph.facebook.com/v21.0/{settings.whatsapp_phone_number_id}/messages"
+    headers = {
+        "Authorization": f"Bearer {settings.whatsapp_access_token}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": digits,
+        "type": "text",
+        "text": {"preview_url": False, "body": body},
+    }
+    try:
+        resp = httpx.post(url, json=payload, headers=headers, timeout=10.0)
+        return "LIVE_SENT" if resp.is_success else f"LIVE_FALLBACK_{resp.status_code}"
+    except Exception:
+        return "LIVE_FALLBACK_ERR"
+
+
+def _send_twilio_sms(*, settings: Settings, to_phone: str, body: str) -> str:
+    """Dispatch a real SMS via Twilio REST API when NOTIFICATION_MODE=live."""
+    url = f"https://api.twilio.com/2010-04-01/Accounts/{settings.twilio_account_sid}/Messages.json"
+    data = {
+        "From": settings.twilio_from_number,
+        "To": _format_e164(to_phone),
+        "Body": body,
+    }
+    try:
+        resp = httpx.post(
+            url,
+            data=data,
+            auth=(settings.twilio_account_sid, settings.twilio_auth_token),
+            timeout=10.0,
+        )
+        return "LIVE_SENT" if resp.is_success else f"LIVE_FALLBACK_{resp.status_code}"
+    except Exception:
+        return "LIVE_FALLBACK_ERR"
+
+
+def _send_twilio_call(
+    *,
+    settings: Settings,
+    to_phone: str,
+    spoken_text: str,
+    gather_action_url: str | None = None,
+) -> str:
+    """Initiate an automated interactive voice call via Twilio Calls REST API."""
+    url = f"https://api.twilio.com/2010-04-01/Accounts/{settings.twilio_account_sid}/Calls.json"
+    if gather_action_url:
+        twiml = (
+            "<Response>"
+            f"<Gather numDigits=\"1\" action=\"{escape(gather_action_url)}\" method=\"POST\" timeout=\"6\">"
+            f"<Say language=\"en-IN\">{escape(spoken_text)}</Say>"
+            "</Gather>"
+            "<Say language=\"en-IN\">No input received. You can confirm or reopen anytime in the Takrarsathi app. Goodbye.</Say>"
+            "</Response>"
+        )
+    else:
+        twiml = f"<Response><Say language=\"en-IN\">{escape(spoken_text)}</Say></Response>"
+    data = {
+        "From": settings.twilio_from_number,
+        "To": _format_e164(to_phone),
+        "Twiml": twiml,
+    }
+    try:
+        resp = httpx.post(
+            url,
+            data=data,
+            auth=(settings.twilio_account_sid, settings.twilio_auth_token),
+            timeout=10.0,
+        )
+        return "LIVE_SENT" if resp.is_success else f"LIVE_FALLBACK_{resp.status_code}"
+    except Exception:
+        return "LIVE_FALLBACK_ERR"
